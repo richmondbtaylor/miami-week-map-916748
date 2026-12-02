@@ -169,13 +169,13 @@ const IC = {
   boat: svg('<path d="M3 14h18l-3 6H6zM12 14V3l6 8h-6"/>'), bus: svg('<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 20v-3M16 20v-3"/>')
 };
 const TYPES = { ai: ["AI / tech", "#4B36D9"], fund: ["Investors + founders", "#0F6B62"], art: ["Art fairs", "#B93A0A"], mix: ["Parties + mixers", "#B0185A"] };
-const ST = { confirmed: "Confirmed", pending: "Applied, waiting", open: "Open, not applied", pay: "Needs payment", full: "Sold out", declined: "Declined" };
+const SHARE = /[#&]s=/.test(location.hash), LS = SHARE ? "basel26s-" : "basel26-";
+const ST = { confirmed: "Confirmed", pending: "Applied, waiting", open: SHARE ? "Open to RSVP" : "Open, not applied", pay: "Needs payment", full: "Sold out", declined: "Declined" };
 const DN = { 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri", 5: "Sat", 6: "Sun", 7: "Mon" };
-const LS = "basel26-";
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(LS + k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch {} };
 
-let D = null, day = 0, layer = get("layer", 2), types = new Set(Object.keys(TYPES)), showRoute = true, sel = null;
+let D = null, day = 0, layer = get("layer", SHARE ? 3 : 2), types = new Set(Object.keys(TYPES)), showRoute = true, sel = null;
 let marks = get("marks", {}), tweak = get("tweak", {}), undoFn = null, timer = null;
 let map, group, me = null, meMk = null, meCi = null;
 
@@ -277,14 +277,16 @@ const bubble = (e, n) => { const c = TYPES[e.type][1], s = rank(e) === 1 || n; r
 const venueLine = e => e.tba ? `Address TBA, ${e.addr}` : e.venue;
 
 function drawPlan() {
-  const el = $("plan"), nb = $("nextBtn");
+  const el = $("plan"), nb = $("nextBtn"), bare = SHARE && (!day || !stops(day).length);
+  /* share view: the events come first until someone builds a day */
+  if (SHARE) bare ? el.before($("more")) : el.after($("more"));
   if (!day) {
-    nb.hidden = true; $("routeBtn").hidden = true; $("locate").style.gridColumn = "1 / -1"; $("total").textContent = `${D.events.filter(e => e.status === "confirmed").length} confirmed`;
-    el.innerHTML = `<div class="sec"><h2>All week</h2></div><p class="note">Pick a day to get its stops in time order, with the drives between them. Zoom in to spread the pins out.</p>`; return;
+    nb.hidden = true; $("routeBtn").hidden = true; $("locate").style.gridColumn = "1 / -1"; $("total").textContent = SHARE ? `${D.events.length} events` : `${D.events.filter(e => e.status === "confirmed").length} confirmed`;
+    el.innerHTML = SHARE ? "" : `<div class="sec"><h2>All week</h2></div><p class="note">Pick a day to get its stops in time order, with the drives between them. Zoom in to spread the pins out.</p>`; return;
   }
-  $("routeBtn").hidden = false; $("locate").style.gridColumn = "";
+  $("routeBtn").hidden = bare; $("locate").style.gridColumn = bare ? "1 / -1" : "";
   const n = miami(), list = stops(day), up = upcoming(day), nx = up[0];
-  $("total").textContent = `${list.filter(p => mk(p.id, day) === "done").length}/${active(day).length} done`;
+  $("total").textContent = bare ? `${D.events.filter(inDay).length} events` : `${list.filter(p => mk(p.id, day) === "done").length}/${active(day).length} done`;
   nb.hidden = !nx;
   if (nx) { const e = ev(nx.id); nb.href = gDrive(e); nb.textContent = e.tba ? `Next: ${short(e)}. Open the area` : `Drive to ${day === n.day ? "next" : "first"} stop: ${e.venue.replace(/ \(.*\)/, "")}`; }
   const items = [...list.map(p => ({ ...p, stop: 1 })), ...(D.desk[day] || []).map(p => ({ ...p, s: mins(p.s), e: mins(p.e) }))].sort((a, b) => (a.s ?? 2000) - (b.s ?? 2000));
@@ -310,7 +312,7 @@ function drawPlan() {
   }
   const rt = up.map(p => ev(p.id)).filter(e => !e.tba).filter((e, k, a) => !k || e.addr !== a[k - 1].addr);
   const multi = rt.length > 1 ? `<a class="btn ink" style="margin-top:14px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(rt[rt.length - 1].addr)}&waypoints=${encodeURIComponent(rt.slice(0, -1).slice(0, 8).map(e => e.addr).join("|"))}">Open the whole route in Google Maps</a>` : "";
-  el.innerHTML = `<div class="sec"><h2>${day === n.day ? "Today" : DN[day] + " Dec " + day}</h2><span>${active(day).length} stops</span></div>${html || '<p class="note">No stops yet. Open an event below and tap Add to my day.</p>'}${multi}
+  el.innerHTML = (bare ? "" : `<div class="sec"><h2>${day === n.day ? "Today" : DN[day] + " Dec " + day}</h2><span>${active(day).length} stops</span></div>${html || '<p class="note">No stops yet. Open an event below and tap Add to my day.</p>'}${multi}`) + `
   <div class="tip"><h3>Getting across the bay</h3><p>The Beach to Wynwood or the Design District runs 35 to 50 min this week. Weekday afternoons are the worst.</p><p>Free water taxi every 7 to 9 min, Venetian Marina to Maurice Gibb Park. 10 AM to midnight, Sunday until 10 PM. Free shuttles run from there to the Convention Center, South Beach, Mid Beach and the Design District every 10 to 15 min.</p><p>Park at the Omni Garage, 453 NE 15 St (Downtown side) or the Sunset Harbour Garage, 1900 Bay Rd (Beach side). MacArthur is slow westbound because of roadwork. The Venetian drawbridge stays down for cars from 3 to 9 PM.</p><a href="https://www.miamibeachfl.gov/art-week-miami-beach/artweek-free-transportation/" target="_blank" rel="noopener">City of Miami Beach transport page</a></div>`;
   el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => open(b.dataset.id));
 }
@@ -319,7 +321,7 @@ const short = e => e.name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
 function drawMore() {
   const pl = new Set(day ? active(day).map(p => p.id) : []);
   const list = shown().filter(e => !pl.has(e.id)).sort((a, b) => rank(a) - rank(b) || (day ? 0 : a.days[0] - b.days[0]) || (mins(a.start) ?? 2000) - (mins(b.start) ?? 2000));
-  const heads = { 1: "Yours and must go", 2: "Good ones", 3: "Optional" };
+  const heads = { 1: SHARE ? "Top picks" : "Yours and must go", 2: "Good ones", 3: "Optional" };
   let html = "", cur = 0;
   for (const e of list) {
     const r = rank(e);
@@ -327,10 +329,10 @@ function drawMore() {
     html += `<button type="button" class="row ${day && past({ s: mins(e.start), e: mins(e.end) }, day) ? "gone" : ""}" data-id="${e.id}">${bubble(e)}<span class="tx"><span class="tm">${day ? "" : esc(e.date) + ", "}${span(mins(e.start), mins(e.end))}</span><br><span class="nm">${esc(short(e))}</span><br><span class="vn">${esc(venueLine(e))}</span><br>${badge(e)}</span></button>`;
   }
   if (cur) html += "</div>";
-  $("more").innerHTML = `<div class="sec"><h2>${day ? "Also on " + DN[day] : "Every event"}</h2><span>${list.length} events</span></div>
-   <div class="layers" role="group" aria-label="How much to show">${[[1, "Mine"], [2, "+ Good"], [3, "Everything"]].map(([v, t]) => `<button type="button" class="chip" data-l="${v}" aria-pressed="${layer === v}">${t}</button>`).join("")}</div>
+  $("more").innerHTML = `<div class="sec"><h2>${day ? (SHARE && !stops(day).length ? DN[day] + " Dec " + day : "Also on " + DN[day]) : "Every event"}</h2><span>${list.length} events</span></div>
+   <div class="layers" role="group" aria-label="How much to show">${[[1, SHARE ? "Top picks" : "Mine"], [2, "+ Good"], [3, "Everything"]].map(([v, t]) => `<button type="button" class="chip" data-l="${v}" aria-pressed="${layer === v}">${t}</button>`).join("")}</div>
    <div class="scroll legend" role="group" aria-label="Type">${Object.entries(TYPES).map(([k, [t, c]]) => `<button type="button" class="chip" data-t="${k}" aria-pressed="${types.has(k)}" style="${types.has(k) ? `background:${c};border-color:${c};color:#FFFFFF` : `color:${c}`}">${IC[k]}${t}</button>`).join("")}</div>
-   <p class="note">Green ring = confirmed. Solid = applied or must go. White = the rest. Dashed edge = address TBA. Blue square = free water taxi or shuttle.</p>${html}`;
+   <p class="note">${SHARE ? "Solid = top picks." : "Green ring = confirmed. Solid = applied or must go."} White = the rest. Dashed edge = address TBA. Blue square = free water taxi or shuttle.</p>${html}`;
   $("more").querySelectorAll("[data-id]").forEach(b => b.onclick = () => open(b.dataset.id));
   $("more").querySelectorAll("[data-l]").forEach(b => b.onclick = () => { layer = +b.dataset.l; put("layer", layer); render(); });
   $("more").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { const t = b.dataset.t; types.has(t) ? types.delete(t) : types.add(t); render(); });
@@ -396,14 +398,14 @@ $("locate").onclick = () => {
 };
 function render(fit) {
   drawDays(); drawPlan(); drawMore(); drawMap(fit);
-  const u = D.updated.split("T"); $("foot").textContent = `Sheet last changed on this map: Dec ${+u[0].slice(8)}, ${fmt(mins(u[1]))}. Done, skip and added stops are saved on this phone. Drive times are Basel week estimates, Google shows live traffic.`;
+  const u = D.updated.split("T"); $("foot").textContent = `${SHARE ? "Updated" : "Sheet last changed on this map:"} Dec ${+u[0].slice(8)}, ${fmt(mins(u[1]))}. Done, skip and added stops are saved on this phone. Drive times are Basel week estimates, Google shows live traffic.`;
 }
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function load() {
-  const m = /[#&]k=([\w-]+)/.exec(location.hash), k = m ? m[1] : get("key", null);
+  const m = /[#&][ks]=([\w-]+)/.exec(location.hash), k = m ? m[1] : get("key", null);
   if (!k) throw new Error("nokey");
   let enc;
-  try { const r = await fetch("data.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }); if (!r.ok) throw 0; enc = await r.json(); put("cache", enc); }
+  try { const r = await fetch((SHARE ? "share" : "data") + ".json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }); if (!r.ok) throw 0; enc = await r.json(); put("cache", enc); }
   catch { enc = get("cache", null); if (!enc) throw new Error("offline"); }
   const key = await crypto.subtle.importKey("raw", b64(k.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - k.length % 4) % 4)), "AES-GCM", false, ["decrypt"]);
   const data = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(enc.iv) }, key, b64(enc.ct))));
