@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-title" content="Basel map">
+<title>Miami week map</title>
+<link rel="icon" href="bishop-disc-ink-disc.svg">
+<link rel="apple-touch-icon" href="bishop-disc-ink-disc.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  :root {
+    --paper: #FCFCFD; --surface: #FFFFFF; --muted: #F2F2F8; --ink: #0D0B19; --ink-soft: #4A4854;
+    --line: #D5D5E2; --violet: #4B36D9; --violet-hover: #3B27B0; --lavender: #E0DAFB; --faint: #EFECFE;
+    --ai: #4B36D9; --fund: #0F6B62; --art: #B93A0A; --mix: #B0185A; --ok: #166534; --wait: #8A3E0B;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+  h1, h2, h3 { font-family: "Space Grotesk", Inter, sans-serif; margin: 0; letter-spacing: -0.01em; }
+  a { color: var(--violet); text-decoration: none; font-weight: 600; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+  .top { position: sticky; top: 0; z-index: 1000; background: var(--surface); border-bottom: 1px solid var(--line); padding: calc(8px + env(safe-area-inset-top)) 14px 8px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 30px; height: 30px; border-radius: 50%; }
+  .brand h1 { font-size: 19px; font-weight: 700; flex: 1; }
+  .total { font: 600 15px "Space Grotesk", sans-serif; background: var(--faint); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+  .scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  #days { padding-top: 8px; }
+  .chip { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 15px; min-height: 44px; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+  .chip svg { width: 18px; height: 18px; }
+  #map { height: 46vh; min-height: 300px; width: 100%; background: var(--muted); }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .btn { min-height: 52px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 6px 12px; line-height: 1.25; }
+  .btn.primary { background: var(--violet); color: #FFFFFF; border-color: var(--violet); }
+  .btn.primary:active { background: var(--violet-hover); }
+  @media (hover: hover) { .btn.primary:hover { background: var(--violet-hover); } }
+  .btn.ink { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+  .btn.on { background: var(--lavender); border-color: var(--violet); }
+  .btn.wide { grid-column: 1 / -1; min-height: 58px; font-size: 18px; }
+  .side { padding: 0 14px 120px; }
+  .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 24px 0 10px; }
+  .sec h2 { font-size: 23px; font-weight: 700; }
+  .sec span { color: var(--ink-soft); font-size: 15px; }
+  .row { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-height: 56px; cursor: pointer; }
+  .list .row + .row { margin-top: 8px; }
+  .row .tx { flex: 1; min-width: 0; }
+  .row .tm { font: 700 15px "Space Grotesk", sans-serif; }
+  .row .nm { font-weight: 600; line-height: 1.3; }
+  .row .vn { color: var(--ink-soft); font-size: 15px; line-height: 1.35; }
+  .row.next { border: 2px solid var(--violet); background: var(--faint); }
+  .row.gone { background: var(--muted); }
+  .row.gone .nm, .row.gone .tm { color: #65636F; }
+  .row.done .nm { text-decoration: line-through; }
+  .row.desk { margin: 10px 0; cursor: default; background: var(--muted); border-style: dashed; }
+  .num { flex: 0 0 34px; height: 34px; border-radius: 50%; color: #FFFFFF; font: 700 15px "Space Grotesk", sans-serif; display: flex; align-items: center; justify-content: center; }
+  .num svg { width: 19px; height: 19px; }
+  .num.soft { background: #FFFFFF; border: 2px solid; }
+  .leg { display: flex; gap: 10px; align-items: flex-start; padding: 8px 4px 8px 16px; font-size: 15px; line-height: 1.4; }
+  .leg i { flex: 0 0 4px; align-self: stretch; border-radius: 4px; background: var(--lavender); }
+  .leg b { font-weight: 600; }
+  .leg .tight { color: #9F1239; font-weight: 600; }
+  .st { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 10px; font-weight: 600; font-size: 13px; margin-top: 5px; line-height: 1.5; }
+  .st.confirmed { background: var(--ok); color: #FFFFFF; }
+  .st.pending { background: #FEF0C7; color: #7A2E0E; }
+  .st.open { background: var(--faint); color: #3B27B0; }
+  .st.pay { background: #FFE4E6; color: #9F1239; }
+  .st.full, .st.declined { background: #E6E6EE; color: #3D3B47; }
+  .tip { background: var(--ink); color: #FFFFFF; border-radius: 24px; padding: 18px; margin-top: 16px; }
+  .tip h3 { font-size: 19px; margin-bottom: 8px; }
+  .tip p { margin: 0 0 10px; }
+  .tip a { display: inline-flex; align-items: center; min-height: 44px; color: #D6CEFF; }
+  .layers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .layers .chip { justify-content: center; border-radius: 14px; padding: 8px 6px; }
+  .legend { margin-top: 10px; }
+  .note { color: var(--ink-soft); font-size: 15px; }
+  .pin { position: relative; width: 34px; height: 34px; border-radius: 50%; color: #FFFFFF; border: 2px solid #FFFFFF; box-shadow: 0 2px 6px rgba(13,11,25,0.5); display: flex; align-items: center; justify-content: center; font: 700 15px "Space Grotesk", sans-serif; }
+  .pin svg { width: 19px; height: 19px; }
+  .pin.soft { width: 28px; height: 28px; background: #FFFFFF !important; color: var(--c); border-color: var(--c); box-shadow: none; opacity: 0.92; }
+  .pin.soft svg { width: 15px; height: 15px; }
+  .pin.tba { border-style: dashed; border-color: #0D0B19; }
+  .pin.conf { width: 40px; height: 40px; border: 3px solid #FFFFFF; box-shadow: 0 0 0 3px var(--ok), 0 3px 8px rgba(13,11,25,0.5); }
+  .pin.gone { background: #75737F !important; }
+  .pin.sel { outline: 4px solid #0D0B19; outline-offset: 3px; }
+  .pin .bd { position: absolute; right: -8px; top: -8px; width: 19px; height: 19px; border-radius: 50%; background: var(--ok); color: #FFFFFF; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; }
+  .pin .bd svg { width: 11px; height: 11px; }
+  .stop { width: 26px; height: 26px; border-radius: 8px; background: #0369A1; color: #FFFFFF; border: 2px solid #FFFFFF; display: flex; align-items: center; justify-content: center; }
+  .stop svg { width: 15px; height: 15px; }
+  .me { width: 20px; height: 20px; border-radius: 50%; background: #2563EB; border: 3px solid #FFFFFF; box-shadow: 0 0 0 6px rgba(37,99,235,0.3); }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(13,11,25,0.28); max-height: 64vh; overflow-y: auto; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: none; }
+  .sheet.show { display: block; }
+  .sheet .hd { display: flex; gap: 12px; align-items: flex-start; }
+  .sheet h2 { font-size: 22px; line-height: 1.2; flex: 1; }
+  .x { flex: 0 0 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .x svg { width: 20px; height: 20px; }
+  .sheet .when { font: 700 18px "Space Grotesk", sans-serif; margin-top: 6px; }
+  .sheet .where { margin: 8px 0 12px; }
+  .sheet .where b { display: block; font-weight: 600; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  dl { display: grid; grid-template-columns: 84px 1fr; gap: 6px 12px; margin: 0; }
+  dt { color: var(--ink-soft); } dd { margin: 0; overflow-wrap: anywhere; }
+  .alert { background: #FEF0C7; color: #5C230A; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; }
+  .gate { max-width: 440px; margin: 18vh auto; padding: 24px; }
+  .gate h1 { font-size: 28px; margin: 14px 0 8px; }
+  .toast { position: fixed; left: 14px; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 2000; background: var(--ink); color: #FFFFFF; border-radius: 14px; padding: 10px 14px; display: none; align-items: center; gap: 12px; }
+  .toast.show { display: flex; } .toast span { flex: 1; }
+  .toast button { background: #FFFFFF; color: var(--ink); border: 0; border-radius: 10px; min-height: 44px; padding: 0 16px; font-weight: 600; cursor: pointer; }
+  .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; color: var(--ink); }
+  [hidden] { display: none !important; }
+  @media (min-width: 900px) {
+    .layout { display: grid; grid-template-columns: 1fr 460px; }
+    #map { height: calc(100vh - 210px); }
+    .side { height: calc(100vh - 112px); overflow-y: auto; }
+    .sheet { left: auto; right: 16px; bottom: 16px; width: 430px; border-radius: 24px; }
+  }
+</style>
+</head>
+<body>
+<main id="gate" class="gate" hidden>
+  <img src="bishop-disc-ink-disc.svg" alt="Bishop AI" width="44" height="44">
+  <h1>Open the full link</h1>
+  <p id="gateText">This map needs the complete link from Slack, including everything after the # sign.</p>
+</main>
+<div id="app" hidden>
+<header class="top">
+  <div class="brand">
+    <img src="bishop-disc-ink-disc.svg" alt="Bishop AI">
+    <h1>Art Basel week</h1>
+    <div class="total" id="total" aria-live="polite"></div>
+  </div>
+  <div class="scroll" role="group" aria-label="Day" id="days"></div>
+</header>
+<div class="layout">
+  <div>
+    <div id="map" role="application" aria-label="Map of the week's events"></div>
+    <div class="tools">
+      <a class="btn primary wide" id="nextBtn" target="_blank" rel="noopener"></a>
+      <button class="btn" id="locate" type="button">Show me</button>
+      <button class="btn on" id="routeBtn" type="button" aria-pressed="true">Route line on</button>
+    </div>
+  </div>
+  <div class="side">
+    <section id="plan" aria-label="Plan for the day"></section>
+    <section id="more" aria-label="All events"></section>
+    <p class="note" id="foot"></p>
+  </div>
+</div>
+<section class="sheet" id="sheet" role="dialog" aria-label="Event details"></section>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = {
+  ai: svg('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'),
+  fund: svg('<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18"/>'),
+  art: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 17l5-5 4 4 3-3 4 4"/>'),
+  mix: svg('<path d="M4 4h16l-8 9zM12 13v7M8 20h8"/>'),
+  check: svg('<path d="M4 12l6 6L20 6"/>'), x: svg('<path d="M5 5l14 14M19 5L5 19"/>'),
+  boat: svg('<path d="M3 14h18l-3 6H6zM12 14V3l6 8h-6"/>'), bus: svg('<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 20v-3M16 20v-3"/>')
+};
+const TYPES = { ai: ["AI / tech", "#4B36D9"], fund: ["Investors + founders", "#0F6B62"], art: ["Art fairs", "#B93A0A"], mix: ["Parties + mixers", "#B0185A"] };
+const ST = { confirmed: "Confirmed", pending: "Applied, waiting", open: "Open, not applied", pay: "Needs payment", full: "Sold out", declined: "Declined" };
+const DN = { 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri", 5: "Sat", 6: "Sun", 7: "Mon" };
+const LS = "basel26-";
+const get = (k, d) => { try { return JSON.parse(localStorage.getItem(LS + k)) ?? d; } catch { return d; } };
+const put = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch {} };
+
+let D = null, day = 0, layer = get("layer", 2), types = new Set(Object.keys(TYPES)), showRoute = true, sel = null;
+let marks = get("marks", {}), tweak = get("tweak", {}), undoFn = null, timer = null;
+let map, group, me = null, meMk = null, meCi = null;
+
+/* Miami clock, whatever the phone is set to */
+const miami = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, +x.value]));
+  return { day: p.year === 2026 && p.month === 12 && p.day <= 7 ? p.day : 0, min: p.hour * 60 + p.minute };
+};
+const mins = t => t ? +t.slice(0, 2) * 60 + +t.slice(3) : null;
+const fmt = m => { m = (m + 1440) % 1440; const h = Math.floor(m / 60), x = m % 60; return `${h % 12 || 12}${x ? ":" + String(x).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+const span = (s, e) => s == null ? "Any time" : e == null ? fmt(s) : `${fmt(s)} to ${fmt(e)}`;
+const endOf = (s, e) => e == null ? (s == null ? 1440 : s + 60) : e <= s ? e + 1440 : e;
+const ev = id => D.events.find(e => e.id === id);
+const mk = (id, d) => marks[id + "-" + d];
+
+/* Basel week drive estimates between areas, in minutes */
+const Z = { "beach,midbeach": [10, 20], "beach,wynwood": [35, 50], "beach,design": [35, 50], "beach,downtown": [20, 35], "beach,brickell": [30, 45], "beach,havana": [35, 50], "beach,north": [35, 50], "beach,gables": [40, 60],
+  "design,midbeach": [35, 50], "midbeach,wynwood": [35, 50], "downtown,midbeach": [30, 45], "brickell,midbeach": [35, 50], "havana,midbeach": [35, 50], "design,wynwood": [5, 10], "downtown,wynwood": [10, 15], "brickell,wynwood": [15, 25],
+  "havana,wynwood": [15, 25], "design,downtown": [15, 25], "brickell,design": [20, 30], "design,havana": [20, 30], "brickell,downtown": [10, 15], "downtown,havana": [15, 20], "brickell,havana": [10, 15] };
+const isBeach = z => z === "beach" || z === "midbeach";
+const km = (a, b) => { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return 6371 * Math.hypot(x, y); };
+function leg(a, b) {
+  const d = km(a, b) * 1.3;
+  if (d < 0.05 && !a.tba && !b.tba) return { same: true, max: 0 };
+  if (d < 1.1 && !a.tba && !b.tba) { const w = Math.max(2, Math.round(d / 4.8 * 60)); return { walk: w, max: w }; }
+  const r = a.zone === b.zone ? [5, 12] : Z[[a.zone, b.zone].sort().join()] || ([a.zone, b.zone].includes("ftl") ? [45, 75] : [20, 40]);
+  return { r, max: r[1], cross: isBeach(a.zone) !== isBeach(b.zone), tba: a.tba || b.tba };
+}
+const place = e => `${e.venue.split(",")[0].replace(/\(.*\)/, "").trim()}, ${e.addr}`;
+const gDrive = e => e.tba ? `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}` : `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(e.addr)}`;
+const aDrive = e => e.tba ? `https://maps.apple.com/?ll=${e.lat},${e.lon}&q=${encodeURIComponent("Area only")}` : `https://maps.apple.com/?dirflg=d&daddr=${encodeURIComponent(e.addr)}`;
+
+/* stops for a day: the Schedule tab, plus what he added, minus what he removed or skipped */
+function stops(d) {
+  const t = tweak[d] || {}, base = (D.plan[d] || []).filter(p => t[p.id] !== 0).map(p => ({ ...p, s: mins(p.s), e: mins(p.e) }));
+  for (const id in t) if (t[id] === 1 && ev(id) && !base.some(p => p.id === id)) { const e = ev(id); base.push({ id, s: mins(e.start), e: mins(e.end), note: "" }); }
+  return base.filter(p => ev(p.id)).sort((a, b) => (a.s ?? 2000) - (b.s ?? 2000));
+}
+const active = d => stops(d).filter(p => mk(p.id, d) !== "skip");
+function upcoming(d) {
+  const n = miami();
+  return active(d).filter(p => !mk(p.id, d) && (n.day !== d || endOf(p.s, p.e) > n.min));
+}
+const past = (p, d) => { const n = miami(); return n.day > d || (n.day === d && endOf(p.s, p.e) <= n.min); };
+const rank = e => e.mine || e.tier === "Must go" ? 1 : e.tier === "Good" ? 2 : 3;
+const inDay = e => !day || e.days.includes(day);
+const shown = () => {
+  const pl = new Set(day ? active(day).map(p => p.id) : []);
+  return D.events.filter(e => inDay(e) && (pl.has(e.id) || (rank(e) <= layer && types.has(e.type))));
+};
+
+function pinIcon(e, n, off) {
+  const strong = rank(e) === 1 || n, conf = e.status === "confirmed", gone = day && (mk(e.id, day) || (n && past(stops(day).find(p => p.id === e.id), day)));
+  const size = conf && strong ? 40 : strong ? 34 : 28;
+  const cls = ["pin", strong ? "" : "soft", conf && strong ? "conf" : "", e.tba ? "tba" : "", gone ? "gone" : "", sel === e.id ? "sel" : ""].join(" ");
+  return L.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2 - off[0], size / 2 - off[1]],
+    html: `<div class="${cls}" style="--c:${TYPES[e.type][1]};background:${TYPES[e.type][1]}">${n || IC[e.type]}${conf && strong ? `<span class="bd">${IC.check}</span>` : ""}</div>` });
+}
+function drawMap(fit) {
+  const list = shown(), all = day ? active(day) : [], num = {};
+  all.forEach((p, i) => num[p.id] = i + 1);
+  /* today the line starts at the next stop, not at what's already over */
+  const left = day ? upcoming(day) : [], pl = left.length ? left : all;
+  if (fit) {
+    const f = (pl.length ? pl.map(p => ev(p.id)) : list).filter(e => e.zone !== "ftl" && e.zone !== "gables");
+    if (f.length) map.fitBounds(f.map(e => [e.lat, e.lon]), { padding: [44, 44], maxZoom: 15, animate: false });
+  }
+  group.clearLayers();
+  if (showRoute && pl.length > 1) {
+    const pts = pl.map(p => [ev(p.id).lat, ev(p.id).lon]);
+    L.polyline(pts, { color: "#FFFFFF", weight: 9, opacity: 0.9 }).addTo(group);
+    L.polyline(pts, { color: "#0D0B19", weight: 4, dashArray: "2 9", lineCap: "round" }).addTo(group);
+  }
+  for (const t of D.transit) L.marker([t.lat, t.lon], { title: t.name, zIndexOffset: -500, icon: L.divIcon({ className: "", iconSize: [26, 26], html: `<div class="stop">${IC[t.kind]}</div>` }) })
+    .addTo(group).on("click", () => openStop(t));
+  list.sort((a, b) => (num[a.id] || 99) - (num[b.id] || 99) || rank(a) - rank(b));
+  /* push overlapping pins apart on screen so each one can be tapped; numbered stops move least */
+  const pos = list.map((e, i) => { const p = map.project([e.lat, e.lon]); return { x: p.x + Math.cos(i * 2.4) * 2, y: p.y + Math.sin(i * 2.4) * 2, ox: p.x, oy: p.y, r: num[e.id] ? 21 : rank(e) === 1 ? 19 : 15, w: num[e.id] ? 0.15 : 1 }; });
+  for (let k = 0; k < 60; k++) for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) {
+    const a = pos[i], b = pos[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, o = a.r + b.r + 2 - d;
+    if (o > 0) { const wa = a.w / (a.w + b.w); a.x -= dx / d * o * wa; a.y -= dy / d * o * wa; b.x += dx / d * o * (1 - wa); b.y += dy / d * o * (1 - wa); }
+  }
+  for (const [i, e] of list.entries()) {
+    const ox = pos[i].x - pos[i].ox, oy = pos[i].y - pos[i].oy, cap = Math.min(1, (day ? 48 : 30) / (Math.hypot(ox, oy) || 1)), off = [ox * cap, oy * cap];
+    L.marker([e.lat, e.lon], { icon: pinIcon(e, num[e.id], off), title: e.name, zIndexOffset: num[e.id] ? (pl.some(p => p.id === e.id) ? 2500 : 1800) : e.status === "confirmed" ? 1500 : rank(e) === 1 ? 1000 : 0 })
+      .addTo(group).on("click", () => open(e.id));
+    if (sel === e.id && e.tba) L.circle([e.lat, e.lon], { radius: 600, color: "#0D0B19", weight: 2, dashArray: "6 6", fillOpacity: 0.06 }).addTo(group);
+  }
+}
+function drawDays() {
+  const t = miami().day;
+  $("days").innerHTML = [1, 2, 3, 4, 5, 6, 7, 0].map(d => `<button class="chip" type="button" data-d="${d}" aria-pressed="${d === day}">${d ? (d === t ? "Today, " : "") + DN[d] + " " + d : "All week"}</button>`).join("");
+  $("days").querySelectorAll("button").forEach(b => b.onclick = () => { day = +b.dataset.d; sel = null; closeSheet(); render(true); });
+  const on = $("days").querySelector('[aria-pressed="true"]');
+  if (on) $("days").scrollLeft = Math.max(0, on.offsetLeft - 60);
+}
+const badge = e => `<span class="st ${e.status}">${ST[e.status]}</span>`;
+const bubble = (e, n) => { const c = TYPES[e.type][1], s = rank(e) === 1 || n; return `<span class="num ${s ? "" : "soft"}" style="${s ? "background:" + c : `color:${c};border-color:${c}`}">${n || IC[e.type]}</span>`; };
+const venueLine = e => e.tba ? `Address TBA, ${e.addr}` : e.venue;
+
+function drawPlan() {
+  const el = $("plan"), nb = $("nextBtn");
+  if (!day) {
+    nb.hidden = true; $("routeBtn").hidden = true; $("locate").style.gridColumn = "1 / -1"; $("total").textContent = `${D.events.filter(e => e.status === "confirmed").length} confirmed`;
+    el.innerHTML = `<div class="sec"><h2>All week</h2></div><p class="note">Pick a day to get its stops in time order, with the drives between them. Zoom in to spread the pins out.</p>`; return;
+  }
+  $("routeBtn").hidden = false; $("locate").style.gridColumn = "";
+  const n = miami(), list = stops(day), up = upcoming(day), nx = up[0];
+  $("total").textContent = `${list.filter(p => mk(p.id, day) === "done").length}/${active(day).length} done`;
+  nb.hidden = !nx;
+  if (nx) { const e = ev(nx.id); nb.href = gDrive(e); nb.textContent = e.tba ? `Next: ${short(e)}. Open the area` : `Drive to ${day === n.day ? "next" : "first"} stop: ${e.venue.replace(/ \(.*\)/, "")}`; }
+  const items = [...list.map(p => ({ ...p, stop: 1 })), ...(D.desk[day] || []).map(p => ({ ...p, s: mins(p.s), e: mins(p.e) }))].sort((a, b) => (a.s ?? 2000) - (b.s ?? 2000));
+  let html = "", prev = null, busy = null, i = 0;
+  for (const p of items) {
+    if (!p.stop) {
+      html += `<div class="row desk"><span class="num" style="background:#4A4854">${svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/>')}</span><span class="tx"><span class="tm">${span(p.s, p.e)}</span><br><span class="nm">${esc(p.text)}</span><br><span class="vn">On your calendar${p.where ? ". " + esc(p.where) : ""}</span></span></div>`;
+      busy = { e: endOf(p.s, p.e), t: p.text }; continue;
+    }
+    const e = ev(p.id), m = mk(p.id, day), skip = m === "skip";
+    if (!skip) {
+      i++;
+      if (prev) {
+        const g = leg(ev(prev.id), e), by = p.s == null ? null : p.s - g.max;
+        const tight = by != null && busy && by < busy.e && !g.walk && !past(p, day);
+        html += `<div class="leg"><i></i><span>${g.same ? "<b>Same place.</b> No drive." : g.walk ? `<b>${g.walk} min walk.</b> Leave the car.` : `<b>${g.r[0]} to ${g.r[1]} min drive</b>${g.tba ? ", to the area" : ""}${by != null ? `. Leave by <b>${fmt(by)}</b>` : ""}`}${g.cross ? ". Causeway traffic, or the free water taxi." : ""}${tight && !g.same ? ` <span class="tight">Tight: if you stay at ${esc(busy.t.length > 34 ? busy.t.slice(0, 34).replace(/\s\S*$/, "") : busy.t)} until ${fmt(busy.e)}, you arrive ${fmt(busy.e + g.r[0])} to ${fmt(busy.e + g.r[1])}.</span>` : ""}</span></div>`;
+      }
+      prev = p; busy = { e: endOf(p.s, p.e), t: short(e) };
+    }
+    const isN = nx && nx.id === p.id && day === n.day;
+    html += `<button type="button" class="row ${m || past(p, day) ? "gone" : ""} ${m === "done" ? "done" : ""} ${isN ? "next" : ""}" data-id="${p.id}">${bubble(e, skip ? "" : i)}<span class="tx"><span class="tm">${span(p.s, p.e)}${isN ? (p.s <= n.min ? ", on now" : ", next up") : ""}</span><br><span class="nm">${esc(short(e))}</span><br><span class="vn">${esc(venueLine(e))}${skip ? ". Skipped" : ""}</span><br>${badge(e)}</span></button>`;
+    if (skip) html += `<div style="height:8px"></div>`;
+  }
+  const rt = up.map(p => ev(p.id)).filter(e => !e.tba).filter((e, k, a) => !k || e.addr !== a[k - 1].addr);
+  const multi = rt.length > 1 ? `<a class="btn ink" style="margin-top:14px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(rt[rt.length - 1].addr)}&waypoints=${encodeURIComponent(rt.slice(0, -1).slice(0, 8).map(e => e.addr).join("|"))}">Open the whole route in Google Maps</a>` : "";
+  el.innerHTML = `<div class="sec"><h2>${day === n.day ? "Today" : DN[day] + " Dec " + day}</h2><span>${active(day).length} stops</span></div>${html || '<p class="note">No stops yet. Open an event below and tap Add to my day.</p>'}${multi}
+  <div class="tip"><h3>Getting across the bay</h3><p>The Beach to Wynwood or the Design District runs 35 to 50 min this week. Weekday afternoons are the worst.</p><p>Free water taxi every 7 to 9 min, Venetian Marina to Maurice Gibb Park. 10 AM to midnight, Sunday until 10 PM. Free shuttles run from there to the Convention Center, South Beach, Mid Beach and the Design District every 10 to 15 min.</p><p>Park at the Omni Garage, 453 NE 15 St (Downtown side) or the Sunset Harbour Garage, 1900 Bay Rd (Beach side). MacArthur is slow westbound because of roadwork. The Venetian drawbridge stays down for cars from 3 to 9 PM.</p><a href="https://www.miamibeachfl.gov/art-week-miami-beach/artweek-free-transportation/" target="_blank" rel="noopener">City of Miami Beach transport page</a></div>`;
+  el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => open(b.dataset.id));
+}
+const short = e => e.name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+
+function drawMore() {
+  const pl = new Set(day ? active(day).map(p => p.id) : []);
+  const list = shown().filter(e => !pl.has(e.id)).sort((a, b) => rank(a) - rank(b) || (day ? 0 : a.days[0] - b.days[0]) || (mins(a.start) ?? 2000) - (mins(b.start) ?? 2000));
+  const heads = { 1: "Yours and must go", 2: "Good ones", 3: "Optional" };
+  let html = "", cur = 0;
+  for (const e of list) {
+    const r = rank(e);
+    if (r !== cur) { html += `${cur ? "</div>" : ""}<div class="sec"><h2 style="font-size:19px">${heads[r]}</h2></div><div class="list">`; cur = r; }
+    html += `<button type="button" class="row ${day && past({ s: mins(e.start), e: mins(e.end) }, day) ? "gone" : ""}" data-id="${e.id}">${bubble(e)}<span class="tx"><span class="tm">${day ? "" : esc(e.date) + ", "}${span(mins(e.start), mins(e.end))}</span><br><span class="nm">${esc(short(e))}</span><br><span class="vn">${esc(venueLine(e))}</span><br>${badge(e)}</span></button>`;
+  }
+  if (cur) html += "</div>";
+  $("more").innerHTML = `<div class="sec"><h2>${day ? "Also on " + DN[day] : "Every event"}</h2><span>${list.length} events</span></div>
+   <div class="layers" role="group" aria-label="How much to show">${[[1, "Mine"], [2, "+ Good"], [3, "Everything"]].map(([v, t]) => `<button type="button" class="chip" data-l="${v}" aria-pressed="${layer === v}">${t}</button>`).join("")}</div>
+   <div class="scroll legend" role="group" aria-label="Type">${Object.entries(TYPES).map(([k, [t, c]]) => `<button type="button" class="chip" data-t="${k}" aria-pressed="${types.has(k)}" style="${types.has(k) ? `background:${c};border-color:${c};color:#FFFFFF` : `color:${c}`}">${IC[k]}${t}</button>`).join("")}</div>
+   <p class="note">Green ring = confirmed. Solid = applied or must go. White = the rest. Dashed edge = address TBA. Blue square = free water taxi or shuttle.</p>${html}`;
+  $("more").querySelectorAll("[data-id]").forEach(b => b.onclick = () => open(b.dataset.id));
+  $("more").querySelectorAll("[data-l]").forEach(b => b.onclick = () => { layer = +b.dataset.l; put("layer", layer); render(); });
+  $("more").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { const t = b.dataset.t; types.has(t) ? types.delete(t) : types.add(t); render(); });
+}
+function closeSheet() { $("sheet").classList.remove("show"); }
+function openStop(t) {
+  sel = null;
+  const e = { ...t, venue: t.name };
+  $("sheet").innerHTML = `<div class="hd"><h2>${esc(t.name)}</h2><button class="x" type="button" aria-label="Close">${IC.x}</button></div><p class="where">${esc(t.addr)}</p><div class="acts"><a class="btn primary wide" target="_blank" rel="noopener" href="${gDrive(e)}">Drive there</a><a class="btn wide" target="_blank" rel="noopener" href="${aDrive(e)}">Apple Maps</a></div>`;
+  $("sheet").classList.add("show"); $("sheet").querySelector(".x").onclick = closeSheet;
+}
+function open(id) {
+  sel = id;
+  const e = ev(id), d = day || e.days[0], m = mk(id, d), inPlan = stops(d).some(p => p.id === id), p = (D.plan[d] || []).find(x => x.id === id);
+  const facts = [["Status", e.statusWhy], ["Your plan", p && p.s ? span(mins(p.s), mins(p.e)) + (p.note ? ". " + p.note : "") : ""], ["Cost", e.cost], ["Host", e.host], ["Who goes", e.who], ["Why go", e.why], ["Spots", e.info], ["Address", e.check]].filter(f => f[1]);
+  $("sheet").innerHTML = `<div class="hd"><h2>${esc(e.name)}</h2><button class="x" type="button" aria-label="Close">${IC.x}</button></div>
+    <div class="when">${esc(e.date)}, ${span(mins(e.start), mins(e.end))}</div>${badge(e)}
+    ${e.moved ? `<p class="alert">${esc(e.moved)}</p>` : ""}${e.note ? `<p class="alert">${esc(e.note)}</p>` : ""}
+    <p class="where"><b>${esc(e.venue)}</b>${esc(e.addr)}</p>
+    <div class="acts">
+      <a class="btn primary wide" target="_blank" rel="noopener" href="${gDrive(e)}">${e.tba ? "See the area in Google Maps" : "Drive there"}</a>
+      <a class="btn" target="_blank" rel="noopener" href="${aDrive(e)}">Apple Maps</a>
+      ${e.link ? `<a class="btn" target="_blank" rel="noopener" href="${esc(/^https?:/.test(e.link) ? e.link : "#")}">${e.status === "open" ? "RSVP" : e.status === "pay" ? "Tickets" : "Event page"}</a>` : "<span></span>"}
+      <button class="btn ${m === "done" ? "on" : "ink"}" type="button" data-m="done">${m === "done" ? "Undo done" : "Mark done"}</button>
+      <button class="btn ${m === "skip" ? "on" : ""}" type="button" data-m="skip">${m === "skip" ? "Undo skip" : "Skip"}</button>
+      <button class="btn wide" type="button" id="tw">${inPlan ? "Take off my day" : "Add to my day"}</button>
+    </div>
+    <dl>${facts.map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join("")}</dl>`;
+  const s = $("sheet"); s.classList.add("show"); s.scrollTop = 0;
+  s.querySelector(".x").onclick = () => { sel = null; closeSheet(); drawMap(); };
+  s.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+    const k = id + "-" + d, old = marks[k], v = b.dataset.m;
+    if (old === v) delete marks[k]; else marks[k] = v;
+    put("marks", marks); sel = null; closeSheet(); render();
+    toast(old === v ? "Mark removed" : v === "done" ? "Done" : "Skipped", () => { if (old) marks[k] = old; else delete marks[k]; put("marks", marks); render(); });
+  });
+  $("tw").onclick = () => {
+    const old = { ...(tweak[d] || {}) };
+    tweak[d] = { ...old, [id]: inPlan ? 0 : 1 }; put("tweak", tweak); sel = null; closeSheet(); render();
+    toast(inPlan ? "Taken off your day" : `Added to ${DN[d]}`, () => { tweak[d] = old; put("tweak", tweak); render(); });
+  };
+  /* keep the pin visible in the strip above the sheet */
+  const z = Math.max(map.getZoom(), 14), pt = map.project([e.lat, e.lon], z);
+  if (window.innerWidth < 900) {
+    window.scrollTo({ top: 0 });
+    const top = $("map").getBoundingClientRect().top, strip = s.getBoundingClientRect().top - top;
+    pt.y += $("map").offsetHeight / 2 - Math.max(40, strip / 2);
+  }
+  map.setView(map.unproject(pt, z), z, { animate: false });
+  drawMap();
+}
+function toast(t, undo) { $("toastText").textContent = t; undoFn = undo; $("undo").hidden = !undo; $("toast").classList.add("show"); clearTimeout(timer); timer = setTimeout(() => $("toast").classList.remove("show"), 6000); }
+$("undo").onclick = () => { if (undoFn) undoFn(); $("toast").classList.remove("show"); };
+$("routeBtn").onclick = () => { showRoute = !showRoute; const b = $("routeBtn"); b.classList.toggle("on", showRoute); b.setAttribute("aria-pressed", showRoute); b.textContent = showRoute ? "Route line on" : "Route line off"; drawMap(showRoute); };
+$("locate").onclick = () => {
+  if (!navigator.geolocation) return toast("This browser has no location");
+  navigator.geolocation.watchPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude], firstFix = !me; me = ll;
+    if (!meMk) { meMk = L.marker(ll, { icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div class="me"></div>' }), zIndexOffset: 3000 }).addTo(map); meCi = L.circle(ll, { radius: p.coords.accuracy, color: "#2563EB", weight: 1, fillOpacity: 0.08 }).addTo(map); }
+    else { meMk.setLatLng(ll); meCi.setLatLng(ll).setRadius(p.coords.accuracy); }
+    if (firstFix) map.setView(ll, 15);
+  }, () => toast("Allow location for this page to see yourself on the map"), { enableHighAccuracy: true, maximumAge: 10000 });
+};
+function render(fit) {
+  drawDays(); drawPlan(); drawMore(); drawMap(fit);
+  const u = D.updated.split("T"); $("foot").textContent = `Sheet last changed on this map: Dec ${+u[0].slice(8)}, ${fmt(mins(u[1]))}. Done, skip and added stops are saved on this phone. Drive times are Basel week estimates, Google shows live traffic.`;
+}
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function load() {
+  const m = /[#&]k=([\w-]+)/.exec(location.hash), k = m ? m[1] : get("key", null);
+  if (!k) throw new Error("nokey");
+  let enc;
+  try { const r = await fetch("data.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }); if (!r.ok) throw 0; enc = await r.json(); put("cache", enc); }
+  catch { enc = get("cache", null); if (!enc) throw new Error("offline"); }
+  const key = await crypto.subtle.importKey("raw", b64(k.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - k.length % 4) % 4)), "AES-GCM", false, ["decrypt"]);
+  const data = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(enc.iv) }, key, b64(enc.ct))));
+  put("key", k);
+  return data;
+}
+(async () => {
+  try { D = await load(); }
+  catch (e) { $("gate").hidden = false; if (e.message === "offline") $("gateText").textContent = "The map couldn't load. Check your signal and reload."; return; }
+  $("app").hidden = false;
+  day = miami().day || 2;
+  map = L.map("map", { zoomControl: false }).setView([25.79, -80.16], 12);
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  group = L.layerGroup().addTo(map);
+  map.on("zoomend", () => drawMap());
+  render(true);
+  document.addEventListener("visibilitychange", async () => { if (!document.hidden) { try { D = await load(); if (!$("sheet").classList.contains("show")) render(); } catch {} } });
+  setInterval(() => { if (!document.hidden && !$("sheet").classList.contains("show")) { drawPlan(); } }, 60000);
+})();
+</script>
+</body>
+</html>
